@@ -3,7 +3,7 @@
 // The line is a fixed, hand-written string: the competition judges the
 // writing, so the program's job is only to deliver it byte-identically.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
 const commitMessage =
   "fix: revert Friday 5pm deploy that wired prod to the staging database; it worked all weekend because no one was awake to use it";
@@ -25,4 +25,16 @@ if (/\r|\n/.test(commitMessage) || commitMessage.trim().length === 0) {
 
 mkdirSync("/output", { recursive: true });
 writeFileSync("/output/entry.txt", commitMessage, "utf8");
-console.log(`wrote /output/entry.txt (${commitMessage.length} chars)`);
+
+// Read the file back and compare it exactly: the scorer reads the file,
+// not the in-memory string, so a silent partial or truncated write must
+// fail here instead of shipping a bad entry upstream.
+const written = readFileSync("/output/entry.txt", "utf8");
+if (written !== commitMessage) {
+  throw new Error(
+    `round-trip mismatch: wrote ${commitMessage.length} chars, read back ${written.length}`,
+  );
+}
+console.log(
+  `wrote /output/entry.txt (${commitMessage.length} chars, verified round-trip)`,
+);
